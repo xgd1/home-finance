@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: home-finance-db
+    environment:
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD: finance
+      POSTGRES_DB: finance
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"  # 宿主机 5433 避免和本地 PG 冲突
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: home-finance-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: finance
+      DB_PASSWORD: finance
+      DB_NAME: finance
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./frontend/static:/app/static:ro  # 前端静态文件挂入后端
+      - ./frontend/templates/index.html:/app/static/index.html:ro
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: home-finance-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
